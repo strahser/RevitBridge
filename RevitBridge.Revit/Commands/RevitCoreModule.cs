@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Autodesk.Revit.UI;
 using Newtonsoft.Json.Linq;
 using RevitBridge.Contracts;
@@ -91,6 +92,53 @@ namespace RevitBridge.Commands
                 BridgeTransaction.Read,
                 JToken.Parse("{\"type\":\"object\",\"properties\":{\"elementId\":{\"type\":\"integer\"}},\"required\":[\"elementId\"]}"),
                 (app, args) => ExtendedOps.ElementParameters(app, args as JObject ?? new JObject()), 60000);
+
+            registrar.Add("revit.element_geometry", "Element location point/curve midpoint, rotation, bounding box and level (mm)",
+                BridgeTransaction.Read,
+                JToken.Parse("{\"type\":\"object\",\"properties\":{\"elementId\":{\"type\":\"integer\"}},\"required\":[\"elementId\"]}"),
+                (app, args) => McpOps.GetElementGeometry(app, args.Value<long>("elementId")), 60000);
+
+            registrar.Add("revit.set_active_view", "Activate a view by id or name (UI only; does not modify the document)",
+                BridgeTransaction.Read,
+                JToken.Parse("{\"type\":\"object\",\"properties\":{\"viewId\":{\"type\":\"integer\"},\"name\":{\"type\":\"string\"}}}"),
+                (app, args) =>
+                {
+                    var name = args?.Value<string>("name");
+                    if (!string.IsNullOrWhiteSpace(name))
+                        return McpOps.SetActiveView(app, name);
+                    var viewId = args?.Value<long?>("viewId");
+                    if (viewId != null)
+                        return McpOps.SetActiveView(app, viewId.Value.ToString(CultureInfo.InvariantCulture));
+                    throw new ArgumentException("args.viewId or args.name is required");
+                }, 60000, new CommandSafety
+                {
+                    ReadOnly = false,
+                    WritesDocument = false,
+                    Destructive = false,
+                    RequiresConfirmation = false,
+                    BackupRequired = false,
+                    Idempotent = true,
+                    OpenWorld = false,
+                });
+
+            registrar.Add("revit.view_range_info", "Plan view range: bottom/cut/top/depth/underlay level+offset (mm) of a view or the active view",
+                BridgeTransaction.Read,
+                JToken.Parse("{\"type\":\"object\",\"properties\":{\"viewId\":{\"type\":\"integer\"}}}"),
+                (app, args) => ExtendedOps.ViewRangeInfo(app, args as JObject ?? new JObject()), 60000);
+
+            registrar.Add("revit.set_view_range", "Set plan view range planes (bottom/cut/top/depth/underlay: {levelId, offsetMm}); a templated view requires applyToTemplate=true",
+                BridgeTransaction.Write,
+                JToken.Parse("{\"type\":\"object\",\"properties\":{\"viewId\":{\"type\":\"integer\"},\"applyToTemplate\":{\"type\":\"boolean\"},\"bottom\":{\"type\":\"object\",\"properties\":{\"levelId\":{\"type\":\"integer\"},\"offsetMm\":{\"type\":\"number\"}}},\"cut\":{\"type\":\"object\",\"properties\":{\"levelId\":{\"type\":\"integer\"},\"offsetMm\":{\"type\":\"number\"}}},\"top\":{\"type\":\"object\",\"properties\":{\"levelId\":{\"type\":\"integer\"},\"offsetMm\":{\"type\":\"number\"}}},\"depth\":{\"type\":\"object\",\"properties\":{\"levelId\":{\"type\":\"integer\"},\"offsetMm\":{\"type\":\"number\"}}},\"underlay\":{\"type\":\"object\",\"properties\":{\"levelId\":{\"type\":\"integer\"},\"offsetMm\":{\"type\":\"number\"}}}}}"),
+                (app, args) => ExtendedOps.SetViewRange(app, args as JObject ?? new JObject()), 120000, new CommandSafety
+                {
+                    ReadOnly = false,
+                    WritesDocument = true,
+                    Destructive = false,
+                    RequiresConfirmation = false,
+                    BackupRequired = false,
+                    Idempotent = true,
+                    OpenWorld = false,
+                });
         }
     }
 }

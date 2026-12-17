@@ -13,7 +13,7 @@ OpenCode --stdio--> mcp-server/server.py --WebSocket ws://127.0.0.1:17871/bridge
   `127.0.0.1:17871` (порт — `REVIT_BRIDGE_PORT`, fallback `REVIT_MCP_PORT`). HTTP `GET /health` +
   WebSocket `/bridge` (protocol v1); все вызовы Revit API идут на главном потоке через `ExternalEvent`.
 * **mcp-server/server.py** (Python, stdlib; дочернему DwgParser нужен `mcp>=2.0`) — stdio MCP-фасад:
-  61 static tool, до 126 dynamic WS-команд (55 built-in + 71 из манифестов) и 106 `dwg_*` из DwgParser.
+  61 static tool, до 130 dynamic WS-команд (59 built-in + 71 из манифестов) и 106 `dwg_*` из DwgParser.
   Read-only по умолчанию. Легаси HTTP принимает только `GET`; все `POST` → `403 legacy_write_disabled`.
 
 ## Установка (один раз)
@@ -50,7 +50,7 @@ OpenCode --stdio--> mcp-server/server.py --WebSocket ws://127.0.0.1:17871/bridge
 | `tools_call` | вызов любого инструмента по имени |
 | `tools_health` | состояние провайдеров (`revit-ws`, `dwgparser`, `static`) |
 
-Полный legacy-список (`MCP_TOOLS_MODE=full`) — **297** имён: 61 static + 4 meta + 126 dynamic + 106 `dwg_*`.
+Полный legacy-список (`MCP_TOOLS_MODE=full`) — **301** имя: 61 static + 4 meta + 130 dynamic + 106 `dwg_*`.
 
 ### Профили и запись
 
@@ -180,7 +180,7 @@ Get-AuthenticodeSignature .\RevitBridge.Revit\bin\Debug.R24\RevitBridge.Revit.dl
 | `REVIT_BRIDGE_MANIFESTS` | Revit | `D:\Projects\01-bim;04-network;03-heating` | корни манифестов |
 | `MCP_PROFILE` | MCP | `revit-read` | профиль политики |
 | `MCP_ALLOW_WRITES` | MCP | `0` | write в gateway |
-| `MCP_TOOLS_MODE` | MCP | `compact` | `compact` (7) / `full` (297) |
+| `MCP_TOOLS_MODE` | MCP | `compact` | `compact` (7) / `full` (301) |
 | `MCP_CATALOG_DB` | MCP | пусто | SQLite-кэш и аудит |
 | `DWG_POLICY` | MCP | `mcp-server/manifests/dwg_policy.json` | классификация DwgParser |
 | `DWGPARSER_MCP_SERVER` | MCP | `DwgParser/mcp_server.py` | дочерний MCP |

@@ -718,6 +718,60 @@ internal static partial class McpOps
         };
     }
 
+    /// <summary>
+    /// revit.element_geometry: геометрия элемента для диагностики (мм) —
+    /// точка вставки/середина кривой, поворот, bbox, уровень, хост.
+    /// Раньше bbox был доступен только legacy HTTP-маршрутом /bounding_box.
+    /// </summary>
+    public static object GetElementGeometry(UIApplication app, long id)
+    {
+        var uidoc = app.ActiveUIDocument;
+        if (uidoc == null) throw new InvalidOperationException("No active document");
+        var doc = uidoc.Document;
+        var e = doc.GetElement(new ElementId(id));
+        if (e == null) throw new InvalidOperationException("Element not found: " + id);
+
+        object[] Mm(XYZ p) => p == null ? null : new object[]
+        {
+            Math.Round(p.X * 304.8, 1), Math.Round(p.Y * 304.8, 1), Math.Round(p.Z * 304.8, 1),
+        };
+
+        XYZ point = null;
+        double? rotationDeg = null;
+        XYZ curveMid = null;
+        if (e.Location is LocationPoint lp)
+        {
+            point = lp.Point;
+            rotationDeg = lp.Rotation * 180.0 / Math.PI;
+        }
+        else if (e.Location is LocationCurve lc)
+        {
+            curveMid = lc.Curve.Evaluate(0.5, true);
+        }
+
+        var bb = e.get_BoundingBox(null);
+        var levelId = e.LevelId;
+        object hostId = null;
+        if (e is FamilyInstance fi && fi.Host != null)
+            hostId = fi.Host.Id.Value;
+
+        return new Dictionary<string, object>
+        {
+            { "id", e.Id.Value },
+            { "name", e.Name ?? "" },
+            { "category", e.Category?.Name ?? "" },
+            { "typeName", doc.GetElement(e.GetTypeId())?.Name ?? "" },
+            { "levelId", levelId.Value },
+            { "levelName", levelId == ElementId.InvalidElementId ? "" : doc.GetElement(levelId)?.Name ?? "" },
+            { "locationPointMm", Mm(point) },
+            { "rotationDeg", rotationDeg },
+            { "curveMidMm", Mm(curveMid) },
+            { "bboxMinMm", bb == null ? null : Mm(bb.Min) },
+            { "bboxMaxMm", bb == null ? null : Mm(bb.Max) },
+            { "hostId", hostId },
+        };
+    }
+
     public static object ListCategories(UIApplication app)
     {
         var uidoc = app.ActiveUIDocument;

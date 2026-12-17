@@ -47,7 +47,7 @@ class ToolSurfaceInventoryTests(unittest.TestCase):
         self.assertGreaterEqual(self.report["counts"]["static"], 55)
 
     def test_bridge_baseline(self):
-        self.assertEqual(self.report["counts"]["bridge"], 55)
+        self.assertEqual(self.report["counts"]["bridge"], 59)
 
     def test_dwg_baseline(self):
         self.assertGreaterEqual(self.report["counts"]["dwg"], 100)
@@ -81,7 +81,7 @@ class ToolSurfaceInventoryTests(unittest.TestCase):
         payload = json.loads(proc.stdout)
         self.assertIn("counts", payload)
         self.assertIn("duplicates", payload)
-        self.assertEqual(payload["counts"]["bridge"], 55)
+        self.assertEqual(payload["counts"]["bridge"], 59)
 
 
 if __name__ == "__main__":

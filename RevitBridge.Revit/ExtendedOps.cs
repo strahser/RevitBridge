@@ -63,6 +63,143 @@ namespace RevitBridge
             };
         }
 
+        // ---------- Диапазон плана (PlanViewRange): диагностика видимости оборудования ----------
+        // Добавлено по итогам диагностики HVACLoadTerminals (17.12.2026): без этих
+        // команд агент не мог ни прочитать, ни настроить секущую плоскость/границы
+        // вида через MCP (в каталоге моста такой команды не было).
+
+        private static ViewPlan ResolvePlanView(Document doc, JObject args)
+        {
+            var viewId = args?.Value<long?>("viewId");
+            if (viewId != null)
+            {
+                var v = doc.GetElement(new ElementId(viewId.Value)) as ViewPlan;
+                if (v == null)
+                    throw new InvalidOperationException("Plan view not found: " + viewId.Value);
+                return v;
+            }
+            var active = doc.ActiveView as ViewPlan;
+            if (active == null)
+                throw new InvalidOperationException("Active view is not a plan view; pass args.viewId.");
+            return active;
+        }
+
+        private static Dictionary<string, object> PlaneInfo(Document doc, PlanViewRange range, PlanViewPlane plane)
+        {
+            var levelId = range.GetLevelId(plane);
+            return new Dictionary<string, object>
+            {
+                { "levelId", levelId.Value },
+                { "levelName", levelId == ElementId.InvalidElementId ? "" : doc.GetElement(levelId)?.Name ?? "" },
+                { "offsetMm", Math.Round(range.GetOffset(plane) * 304.8, 1) },
+            };
+        }
+
+        private static Dictionary<string, object> BuildViewRangeDict(Document doc, ViewPlan view)
+        {
+            var range = view.GetViewRange();
+            var genLevel = view.GenLevel;
+            var templateId = view.ViewTemplateId;
+            return new Dictionary<string, object>
+            {
+                { "id", view.Id.Value },
+                { "name", view.Name },
+                { "viewType", view.ViewType.ToString() },
+                { "isTemplate", view.IsTemplate },
+                { "genLevelId", genLevel == null ? (object)null : genLevel.Id.Value },
+                { "genLevelName", genLevel?.Name ?? "" },
+                { "templateId", templateId.Value },
+                { "templateName", templateId == ElementId.InvalidElementId ? "" : doc.GetElement(templateId)?.Name ?? "" },
+                { "bottom", PlaneInfo(doc, range, PlanViewPlane.BottomClipPlane) },
+                { "cut", PlaneInfo(doc, range, PlanViewPlane.CutPlane) },
+                { "top", PlaneInfo(doc, range, PlanViewPlane.TopClipPlane) },
+                { "depth", PlaneInfo(doc, range, PlanViewPlane.ViewDepthPlane) },
+                { "underlay", PlaneInfo(doc, range, PlanViewPlane.UnderlayBottom) },
+            };
+        }
+
+        /// <summary>revit.view_range_info: диапазон плана (уровни и смещения плоскостей, мм) вида или активного вида.</summary>
+        public static object ViewRangeInfo(UIApplication app, JObject args)
+        {
+            var doc = Doc(app);
+            var view = ResolvePlanView(doc, args ?? new JObject());
+            return BuildViewRangeDict(doc, view);
+        }
+
+        /// <summary>
+        /// revit.set_view_range: задать плоскости диапазона плана.
+        /// args: {viewId?, applyToTemplate?, bottom/cut/top/depth/underlay: {levelId?, offsetMm?}}.
+        /// Вид с назначенным шаблоном изменяется только при applyToTemplate=true
+        /// (правится сам шаблон). Невалидный диапазон отклоняется до транзакции
+        /// (CheckPlanViewRangeValidity) с перечислением ошибок.
+        /// </summary>
+        public static object SetViewRange(UIApplication app, JObject args)
+        {
+            var doc = Doc(app);
+            args = args ?? new JObject();
+            var view = ResolvePlanView(doc, args);
+            var applyToTemplate = args.Value<bool?>("applyToTemplate") ?? false;
+
+            ViewPlan target = view;
+            var modifiedTemplate = false;
+            if (view.ViewTemplateId != ElementId.InvalidElementId)
+            {
+                if (!applyToTemplate)
+                    throw new InvalidOperationException(
+                        $"View '{view.Name}' has template '{doc.GetElement(view.ViewTemplateId)?.Name}'; " +
+                        "pass applyToTemplate=true to modify the template instead.");
+                target = doc.GetElement(view.ViewTemplateId) as ViewPlan
+                    ?? throw new InvalidOperationException("View template is not a plan view.");
+                modifiedTemplate = true;
+            }
+
+            var range = target.GetViewRange();
+            var any = false;
+            void ApplyPlane(string name, PlanViewPlane plane)
+            {
+                var spec = args[name] as JObject;
+                if (spec == null) return;
+                any = true;
+                var levelId = spec.Value<long?>("levelId");
+                if (levelId != null)
+                {
+                    var lvl = doc.GetElement(new ElementId(levelId.Value)) as Level;
+                    if (lvl == null)
+                        throw new ArgumentException($"args.{name}.levelId is not a Level: {levelId.Value}");
+                    range.SetLevelId(plane, lvl.Id);
+                }
+                var offsetMm = spec.Value<double?>("offsetMm");
+                if (offsetMm != null)
+                    range.SetOffset(plane, offsetMm.Value / 304.8);
+            }
+
+            ApplyPlane("bottom", PlanViewPlane.BottomClipPlane);
+            ApplyPlane("cut", PlanViewPlane.CutPlane);
+            ApplyPlane("top", PlanViewPlane.TopClipPlane);
+            ApplyPlane("depth", PlanViewPlane.ViewDepthPlane);
+            ApplyPlane("underlay", PlanViewPlane.UnderlayBottom);
+            if (!any)
+                throw new ArgumentException("No plane specified (bottom/cut/top/depth/underlay).");
+
+            var validity = target.CheckPlanViewRangeValidity(range);
+            if (validity != null && validity.Count > 0)
+                throw new InvalidOperationException(
+                    "Invalid view range: " + string.Join(", ", validity));
+
+            using (var tx = new Transaction(doc, "Bridge Set View Range"))
+            {
+                tx.Start();
+                target.SetViewRange(range);
+                tx.Commit();
+            }
+
+            var result = BuildViewRangeDict(doc, target);
+            result["viewId"] = view.Id.Value;
+            result["viewName"] = view.Name;
+            result["modifiedTemplate"] = modifiedTemplate;
+            return result;
+        }
+
         public static object CurrentViewElements(UIApplication app, JObject args)
         {
             var doc = Doc(app);
