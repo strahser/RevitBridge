@@ -116,7 +116,7 @@ namespace RevitBridge
         {
             var configured = Environment.GetEnvironmentVariable("REVIT_BRIDGE_MANIFESTS");
             return string.IsNullOrWhiteSpace(configured)
-                ? new[] { @"D:\Projects\01-bim", @"D:\Projects\04-network", @"D:\Projects\03-heating" }
+                ? new[] { @"D:\ПлагиныРевит\01-bim", @"D:\ПлагиныРевит\04-network", @"D:\ПлагиныРевит\03-heating" }
                 : configured.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
         }
 

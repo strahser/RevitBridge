@@ -28,7 +28,7 @@ OpenCode --stdio--> mcp-server/server.py --WebSocket ws://127.0.0.1:17871/bridge
    "mcp": {
      "revit-bridge": {
        "type": "local",
-       "command": ["python", "-X", "utf8", "D:\\Projects\\01-bim\\RevitBridge\\mcp-server\\server.py"],
+       "command": ["python", "-X", "utf8", "D:\\ПлагиныРевит\\01-bim\\RevitBridge\\mcp-server\\server.py"],
        "enabled": true
      }
    }
@@ -163,8 +163,8 @@ Get-AuthenticodeSignature .\RevitBridge.Revit\bin\Debug.R24\RevitBridge.Revit.dl
 
 * `manifests/heatloss.bridge.manifest.json` — команды HeatLossRevit4.
 * `DwgParser` и `NetworkBuilder` кладут `bridge.manifest.json` рядом со своим плагином.
-* Add-in читает `*.manifest.json` из `D:\Projects\01-bim`, `04-network`, `03-heating`
-  (override: `REVIT_BRIDGE_MANIFESTS=A;B`).
+* Add-in читает `*.manifest.json` из `D:\ПлагиныРевит\01-bim`, `04-network`, `03-heating`
+  (override: `REVIT_BRIDGE_MANIFESTS=A;B`). Смена дефолта в `BridgeCommandHost.ResolveManifestRoots` — после пересборки/редеплоя аддина.
 * При вызове команд через мост выставляется `REVIT_BRIDGE_SUPPRESS_UI=1`; UI-команды должны
   возвращать отчёт через `IExternalCommand.message`, а не открывать `TaskDialog`.
 
@@ -177,7 +177,7 @@ Get-AuthenticodeSignature .\RevitBridge.Revit\bin\Debug.R24\RevitBridge.Revit.dl
 | `REVIT_BRIDGE_TOKEN` | обе | пусто | hello-token; пусто = локальный dev |
 | `REVIT_BRIDGE_ALLOW_WRITES` | Revit | `0` | разрешить write-команды C# |
 | `REVIT_BRIDGE_PORT` | Revit | `17871` | порт HTTP/WS |
-| `REVIT_BRIDGE_MANIFESTS` | Revit | `D:\Projects\01-bim;04-network;03-heating` | корни манифестов |
+| `REVIT_BRIDGE_MANIFESTS` | Revit | `D:\ПлагиныРевит\01-bim;04-network;03-heating` | корни манифестов |
 | `MCP_PROFILE` | MCP | `revit-read` | профиль политики |
 | `MCP_ALLOW_WRITES` | MCP | `0` | write в gateway |
 | `MCP_TOOLS_MODE` | MCP | `compact` | `compact` (7) / `full` (301) |
