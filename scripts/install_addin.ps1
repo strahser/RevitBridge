@@ -7,7 +7,14 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $PSCommandPath)
-$dll = Get-ChildItem -LiteralPath (Join-Path $root "RevitBridge.Revit\bin") -Filter "RevitBridge.Revit.dll" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like "*$Configuration*" } | Select-Object -First 1
+# Prefer the canonical SDK output bin\<Configuration>\; legacy nested bin\Any CPU\<Configuration>\
+# is stale and must not win the search (it shadowed fresh builds; audit 2026-12-23).
+$direct = Join-Path $root "RevitBridge.Revit\bin\$Configuration\RevitBridge.Revit.dll"
+if (Test-Path -LiteralPath $direct) {
+  $dll = Get-Item -LiteralPath $direct
+} else {
+  $dll = Get-ChildItem -LiteralPath (Join-Path $root "RevitBridge.Revit\bin") -Filter "RevitBridge.Revit.dll" -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like "*$Configuration*" } | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+}
 if ($null -eq $dll) { throw "DLL not found under bin (*$Configuration*). Build the csproj first." }
 $dll = $dll.FullName
 $manifest = Join-Path $root "RevitBridge.Revit\RevitBridge.addin"
