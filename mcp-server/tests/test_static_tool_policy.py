@@ -148,10 +148,12 @@ class StaticToolPolicyTests(unittest.TestCase):
 
 class WsMigrationTests(unittest.TestCase):
     def _assert_ws_call(self, name, args, command, expected_args):
-        # Migrated static tools must never use HTTP.
+        # Migrated static tools must never use HTTP. _ping_ok is stubbed True so
+        # revit_open_document never tries to launch a real Revit in tests.
         with mock.patch.object(
             server, "_api", side_effect=AssertionError("_api must not be called")
-        ), mock.patch.object(server, "_bridge_call", return_value={"ok": True}) as bridge:
+        ), mock.patch.object(server, "_ping_ok", return_value=True), \
+                mock.patch.object(server, "_bridge_call", return_value={"ok": True}) as bridge:
             result = server.tool_call(name, args)
         self.assertEqual(result, {"ok": True})
         self.assertEqual(bridge.call_count, 1)
@@ -187,6 +189,31 @@ class WsMigrationTests(unittest.TestCase):
             "revit.open_document",
             {"path": r"C:\models\a.rvt", "detach": True, "audit": True},
         )
+
+    def test_open_document_launches_revit_when_down(self):
+        # Regression guard (2026-12-25): the tool description promises
+        # launch_if_needed, but the WS migration never called _launch_revit —
+        # with Revit closed every revit_open_document failed unreachable.
+        pings = iter([False, True])
+        with mock.patch.object(server, "_ping_ok", side_effect=lambda: next(pings)), \
+                mock.patch.object(server, "_launch_revit") as launch, \
+                mock.patch.object(server, "_bridge_call", return_value={"ok": True}) as bridge, \
+                mock.patch.object(server.time, "sleep", lambda _s: None):
+            result = server.tool_call(
+                "revit_open_document", {"path": r"C:\models\a.rvt", "wait_sec": 5})
+        self.assertEqual(result, {"ok": True})
+        launch.assert_called_once_with(r"C:\models\a.rvt")
+        self.assertEqual(bridge.call_count, 1)
+
+    def test_open_document_no_launch_when_disabled(self):
+        with mock.patch.object(server, "_ping_ok", return_value=False), \
+                mock.patch.object(server, "_launch_revit") as launch, \
+                mock.patch.object(server, "_bridge_call", return_value={"ok": True}):
+            result = server.tool_call(
+                "revit_open_document",
+                {"path": r"C:\models\a.rvt", "launch_if_needed": False})
+        self.assertEqual(result, {"ok": True})
+        launch.assert_not_called()
 
     def test_revit_close_document_maps_save(self):
         self._assert_ws_call(

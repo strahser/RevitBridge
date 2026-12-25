@@ -1080,6 +1080,17 @@ def tool_call(name, args):
     # rejected before any dispatch (no _api / HTTP call is attempted).
     if name in WS_STATIC_MAP:
         command, mapper = WS_STATIC_MAP[name]
+        if name == "revit_open_document":
+            # The tool description promises launch_if_needed (default true), but
+            # the P1 WS migration routed straight to WS and _launch_revit was
+            # never called: with Revit closed every call failed unreachable.
+            if not _ping_ok() and bool(args.get("launch_if_needed", True)):
+                _launch_revit(mapper(args)["path"])
+                deadline = time.time() + max(1, int(args.get("wait_sec") or 300))
+                while time.time() < deadline:
+                    if _ping_ok():
+                        break
+                    time.sleep(2)
         return _bridge_call("call", {"command": command, "args": mapper(args)}, timeout=180)
     if name in _STATIC_TOOL_NAMES and is_static_write(name):
         return legacy_write_error(name)

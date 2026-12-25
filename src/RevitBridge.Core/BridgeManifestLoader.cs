@@ -16,6 +16,7 @@ namespace RevitBridge.Core
         private static readonly string[] SkipSegments =
         {
             "\\.git\\", "\\bin\\", "\\obj\\", "\\node_modules\\",
+            "\\.pytest_cache\\", "\\.vs\\", "\\__pycache__\\", "\\.venv\\",
         };
 
         public static IReadOnlyList<LoadedBridgeManifest> LoadFromRoots(IEnumerable<string> roots)
@@ -37,7 +38,7 @@ namespace RevitBridge.Core
 
                     if (!Directory.Exists(root)) continue;
 
-                    foreach (var file in Directory.EnumerateFiles(root, "*.manifest.json", SearchOption.AllDirectories))
+                    foreach (var file in EnumerateManifestFiles(root))
                     {
                         if (SkipSegments.Any(s => file.IndexOf(s, StringComparison.OrdinalIgnoreCase) >= 0))
                             continue;
@@ -51,6 +52,38 @@ namespace RevitBridge.Core
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// Safe recursive enumeration: an inaccessible directory (e.g. a
+        /// .pytest_cache with denied ACL under a workspace root) must skip
+        /// that subtree, not abort the whole root — Directory.EnumerateFiles
+        /// with AllDirectories throws UnauthorizedAccessException midway and
+        /// previously took down every manifest under 01-bim/03-heating.
+        /// </summary>
+        private static IEnumerable<string> EnumerateManifestFiles(string root)
+        {
+            var pending = new Stack<string>();
+            pending.Push(root);
+            while (pending.Count > 0)
+            {
+                var dir = pending.Pop();
+                string[] files;
+                try { files = Directory.GetFiles(dir, "*.manifest.json"); }
+                catch (Exception) { continue; }
+                foreach (var file in files) yield return file;
+
+                string[] subdirs;
+                try { subdirs = Directory.GetDirectories(dir); }
+                catch (Exception) { continue; }
+                foreach (var subdir in subdirs)
+                {
+                    var probe = subdir + "\\";
+                    if (SkipSegments.Any(s => probe.IndexOf(s, StringComparison.OrdinalIgnoreCase) >= 0))
+                        continue;
+                    pending.Push(subdir);
+                }
+            }
         }
 
         /// <summary>Loads a single manifest file; returns null for invalid/empty manifests.</summary>
