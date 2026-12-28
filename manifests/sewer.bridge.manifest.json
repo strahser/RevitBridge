@@ -1,0 +1,28 @@
+{
+  "provider": "SewerCivilRevit",
+  "assembly": "RevitAdapter.dll",
+  "version": "1.0",
+  "commands": [
+    {
+      "name": "sewer.import_network",
+      "type": "SewerCivilRevit.RevitAdapter.Commands.ImportNetworkCommand",
+      "kind": "externalCommand",
+      "transaction": "write",
+      "description": "Import sewer network JSON into active document: bind NVK_* shared params, load Well_MVP family, place wells/pipes, create Plan_HVK and 4 schedules. Args JSON (networkPath) via REVIT_BRIDGE_ARGS_JSON."
+    },
+    {
+      "name": "sewer.export_profile_model",
+      "type": "SewerCivilRevit.RevitAdapter.Commands.ExportProfileModelCommand",
+      "kind": "externalCommand",
+      "transaction": "read",
+      "description": "Export NVK_* wells/pipes of the active document to profile_model.json (Core.Domain layout) for DXF/DWG profile rendering."
+    },
+    {
+      "name": "sewer.rebuild",
+      "type": "SewerCivilRevit.RevitAdapter.Commands.RebuildCommand",
+      "kind": "externalCommand",
+      "transaction": "write",
+      "description": "Destructive: delete own NVK wells/pipes/Plan_HVK/schedules from active document and rebuild from network.json."
+    }
+  ]
+}
