@@ -102,7 +102,8 @@
               "groundLevelName": {"type": "string"},
               "northDirectionKey": {"type": "string"},
               "heightMethod": {"type": "string"},
-              "userHeightMm": {"type": "number"}
+              "userHeightMm": {"type": "number"},
+              "openingAreaSource": {"type": "string", "description": "Approve divergent opening areas from this source for the background build: buildin | geometry | user."}
             }
           }
         }
