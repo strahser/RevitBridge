@@ -58,6 +58,55 @@
       "kind": "externalCommand",
       "transaction": "write",
       "description": "Dump DirectShape diagnostics."
+    },
+    {
+      "name": "heatloss.run_reports",
+      "type": "MainAppHeatLoss.Shell.Services.RunReportsBackgroundCommand",
+      "kind": "externalCommand",
+      "transaction": "read",
+      "description": "Background calculation and DOCX export (heat loss, infiltration, SP50 passport); status JSON path in args.statusPath.",
+      "argsSchema": {
+        "type": "object",
+        "properties": {
+          "exportDir": {"type": "string", "description": "Output reports directory (default <rvt dir>\\reports)."},
+          "statusPath": {"type": "string", "description": "JSON status file path polled until status is succeeded/failed."},
+          "reports": {"type": "array", "items": {"type": "string"}, "description": "Subset: heatloss, infiltration, passport (default all)."},
+          "phases": {"type": "array", "items": {"type": "string"}, "description": "Optional phase subset: settings, model, reports (run_reports default: reports)."}
+        }
+      }
+    },
+    {
+      "name": "heatloss.run_background_reports",
+      "type": "MainAppHeatLoss.Shell.Services.RunBackgroundReportsCommand",
+      "kind": "externalCommand",
+      "transaction": "read",
+      "description": "Full background cycle on the active document: project settings (configs/Modeling.json) -> build OM from AR snapshot -> calculation and DOCX export (heat loss, infiltration, SP50 passport). Status JSON path in args.statusPath.",
+      "argsSchema": {
+        "type": "object",
+        "properties": {
+          "exportDir": {"type": "string", "description": "Output reports directory (default <rvt dir>\\reports)."},
+          "statusPath": {"type": "string", "description": "JSON status file path polled until status is succeeded/failed."},
+          "phases": {"type": "array", "items": {"type": "string"}, "description": "Subset of phases: settings, model, reports (default all)."},
+          "reports": {"type": "array", "items": {"type": "string"}, "description": "Subset of reports: heatloss, infiltration, passport (default all)."},
+          "snapshotPath": {"type": "string", "description": "Explicit AR snapshot JSON (default: newest configs/Snapshot.*.json of the project)."},
+          "arRvtPath": {"type": "string", "description": "Source AR .rvt to scan when the project has no saved snapshot."},
+          "settings": {
+            "type": "object",
+            "description": "Project settings patch written to configs/Modeling.json before model build.",
+            "properties": {
+              "climateRegion": {"type": "string"},
+              "climateCity": {"type": "string"},
+              "tin": {"type": "number"},
+              "buildingPurpose": {"type": "string", "description": "Living | Schools | Public | Industrial"},
+              "buildingHeight": {"type": "number"},
+              "groundLevelName": {"type": "string"},
+              "northDirectionKey": {"type": "string"},
+              "heightMethod": {"type": "string"},
+              "userHeightMm": {"type": "number"}
+            }
+          }
+        }
+      }
     }
   ]
 }

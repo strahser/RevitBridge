@@ -535,11 +535,15 @@ TOOLS = [
      "description": "List HeatLoss plugin command keys available to revit_run_heatloss.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "revit_run_heatloss",
-     "description": ("Run a HeatLoss plugin window inside Revit. Keys: settings, modeling, "
-                     "calculations (default), main, reports, tools, about, snapshot. "
-                     "Opens the plugin UI modelessly; returns Succeeded/Failed + message."),
+     "description": ("Run a HeatLoss plugin command inside Revit. Keys: settings, modeling, "
+                     "calculations (default), main, reports, tools, about, snapshot, "
+                     "run_reports (background calc+export), run_background_reports (full background "
+                     "settings -> model -> reports). UI keys open the plugin window; background keys "
+                     "return Succeeded with statusPath in message and run without dialogs."),
      "inputSchema": {"type": "object", "properties": {
-         "command": {"type": "string", "description": "HeatLoss command key (default calculations)"}}}},
+         "command": {"type": "string", "description": "HeatLoss command key (default calculations)"},
+         "args": {"type": "object", "description": "Arguments for background commands "
+                                                   "(exportDir, statusPath, phases, reports, snapshotPath, arRvtPath, settings)."}}}},
     {"name": "revit_create_level", "description": "Create a level at elevation_mm.",
      "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}, "elevation_mm": {"type": "number"}}}},
     {"name": "revit_list_wall_types", "description": "List wall types: id/name/width_mm/kind.",
@@ -988,7 +992,7 @@ def _gateway_call(args):
                 "allowed": sorted(HEATLOSS_COMMANDS),
             }
         name = "heatloss." + key
-        tool_args = {}
+        tool_args = dict(tool_args.get("args") or {}) if key in BACKGROUND_HEATLOSS_COMMANDS else {}
     try:
         result = _get_gateway().call(name, tool_args, confirmed=confirmed)
         _audit_call(original_name, "ok", started, args.get("args") or {})
@@ -1054,7 +1058,11 @@ def _gateway_health(args):
 HEATLOSS_COMMANDS = frozenset({
     "settings", "modeling", "calculations", "main",
     "reports", "tools", "about", "snapshot",
+    "run_reports", "run_background_reports",
 })
+
+# Background commands take a JSON args object (phases/settings/snapshot/export/status).
+BACKGROUND_HEATLOSS_COMMANDS = frozenset({"run_reports", "run_background_reports"})
 
 # Structured failures that must reach MCP clients with isError=true.
 _MCP_ERROR_CODES = frozenset({
